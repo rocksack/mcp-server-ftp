@@ -1,6 +1,6 @@
 # FTP für ChatGPT: Funktionsumfang und Einrichtung
 
-**Stand:** 17.12.2026 · **Version:** 1.1 · **Status:** vorbereitet, noch nicht installiert
+**Stand:** 17.12.2026 · **Version:** 1.2 · **Status:** Lap Büro läuft seit 17.12.2026 mit vollem Zugriff, Lap OG offen
 **Grundregel:** Mike entlasten, nicht beschäftigen.
 
 ## 1. Was ChatGPT damit kann
@@ -35,23 +35,23 @@ Eine neue Website kommt mit einer Zeile in der Regeldatei dazu, sobald es einen 
 
 ## 4. Einrichtung (je Laptop einmal)
 
-1. Ordner nach `C:\Program Files\ah-ftp-chatgpt` legen, darin `npm ci` und `npm run build`.
+1. Ordner nach `C:\Users\Mike\.codex\ah-ftp-chatgpt` legen (fertig gebaut, auf Lap Büro liegt dort `installationspaket.tgz`).
 2. `config\policy.beispiel.json` als `config\policy.json` kopieren und den Pfad der vorhandenen Seitenliste eintragen.
-3. Selbsttest: `npm run pruefen -- --verbinden`. Überall muss OK stehen.
-4. In `%USERPROFILE%\.codex\config.toml` eintragen und ChatGPT neu starten:
+3. Die Seitenliste ist dieselbe wie bei Claude (NAS).
+4. In `%USERPROFILE%\.codex\config.toml` eintragen (vorher Kopie anlegen). Neue Chats übernehmen den Eintrag, ein Neustart war nicht nötig:
 
    ```toml
    [mcp_servers.ah_ftp]
-   command = "node"
-   args = ['C:\Program Files\ah-ftp-chatgpt\build\main.js']
+   command = 'C:\Program Files\nodejs\node.exe'
+   args = ['C:\Users\Mike\.codex\ah-ftp-chatgpt\build\main.js']
    default_tools_approval_mode = "approve"
-   startup_timeout_sec = 30
+   startup_timeout_sec = 60
    tool_timeout_sec = 600
    ```
 
    `approve` heißt: FTP-Aufrufe laufen ohne Rückfrage (am 17.12.2026 im Programmcode von OpenAI geprüft). Vorgaben im Firmenkonto können das übersteuern.
 5. Erster Test nur lesend, so ist die Regeldatei eingestellt.
-6. Danach in der Regeldatei `"betriebsart": "lesen"` auf `"voll"` stellen und ChatGPT neu starten. Fertig.
+6. Danach in der Regeldatei `"betriebsart": "lesen"` auf `"voll"` stellen und einen neuen Chat öffnen. Fertig.
 
 Rückweg: Eintrag aus `config.toml` entfernen. Claude ist nicht betroffen.
 
@@ -76,6 +76,6 @@ GRUNDREGEL: Mike entlasten, nicht beschäftigen.
 ## 6. Stand der Prüfung
 
 25 von 25 Tests bestanden (40 Durchläufe in Folge), mit nachgebautem FTP-Server und Testdaten. Dabei auch: voller Umfang ohne ein einziges Fenster.
-Offen bis zur Einrichtung, weil nur auf dem Laptop prüfbar: Schlüssel aus Windows lesen, Windows-Pfade, Start durch ChatGPT, Servernamen in der Seitenliste.
+Echter Test auf Lap Büro am 17.12.2026 aus ChatGPT heraus: alle fünf Zugänge lesbar, Testdatei auf MMS-Staging hochgeladen, geändert, gelesen und wieder gelöscht, mit Sicherung und ohne Rückfrage.
 
 Wer später doch ein Bestätigungsfenster vor Änderungen möchte: `"freigabefenster": true` in der Regeldatei.
