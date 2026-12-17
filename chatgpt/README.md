@@ -75,7 +75,7 @@ GRUNDREGEL: Mike entlasten, nicht beschäftigen.
 
 ## 6. Stand der Prüfung
 
-25 von 25 Tests bestanden, mit nachgebautem FTP-Server und Testdaten. Dabei auch: voller Umfang ohne ein einziges Fenster.
+25 von 25 Tests bestanden (40 Durchläufe in Folge), mit nachgebautem FTP-Server und Testdaten. Dabei auch: voller Umfang ohne ein einziges Fenster.
 Offen bis zur Einrichtung, weil nur auf dem Laptop prüfbar: Schlüssel aus Windows lesen, Windows-Pfade, Start durch ChatGPT, Servernamen in der Seitenliste.
 
 Wer später doch ein Bestätigungsfenster vor Änderungen möchte: `"freigabefenster": true` in der Regeldatei.

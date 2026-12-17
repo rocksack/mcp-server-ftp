@@ -106,9 +106,10 @@ export function baueServer(u: Umgebung): McpServer {
     const steuerdatei = /(^|\/)(\.htaccess|\.user\.ini|php\.ini|web\.config|index\.php)$/i.test(k.pfad);
     const f = await freigeben(k, "schreiben", titel, details, klasse === "normal" && !steuerdatei);
     const sicherung = alt ? sichere(k, alt) : undefined;
+    // Neue Datei: eigene Verbindung. Nach einem "nicht gefunden" kann eine verspaetete Serverantwort den naechsten Befehl stoeren.
+    if (!alt && (await ftp(k.name, false, (c) => vorhanden(c, k.fern))) !== null) throw new Fehler("GEAENDERT");
     await ftp(k.name, true, async (c) => {
-      const jetzt = await vorhanden(c, k.fern);
-      if ((jetzt === null) !== (alt === null) || (jetzt && alt && hash(jetzt) !== hash(alt))) throw new Fehler("GEAENDERT");
+      if (alt) { const jetzt = await vorhanden(c, k.fern); if (!jetzt || hash(jetzt) !== hash(alt)) throw new Fehler("GEAENDERT"); }
       await c.uploadFrom(Readable.from([neu]), k.fern);
       const da = await lade(c, k.fern, MAX_DATEI);
       if (hash(da) !== hash(neu)) throw new Fehler("PRUEFUNG");
