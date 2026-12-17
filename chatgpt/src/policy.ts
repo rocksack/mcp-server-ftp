@@ -7,6 +7,7 @@ const SeiteRegel = z.strictObject({
   quelle: z.string().regex(/^[a-z0-9-]+$/),        // Name in der vorhandenen Seitenliste
   wurzel: z.string().regex(/^\/([A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*)?$/).default("/"),
   beschreibung: z.string().max(120).default(""),
+  gesperrt: z.array(z.string().startsWith("/")).default([]), // Ordner, die ChatGPT gar nicht sieht
   staging: z.array(z.string().startsWith("/")).default([]), // Pfade (ab wurzel), die keine Live-Seite sind
 });
 const PolicySchema = z.strictObject({
@@ -16,7 +17,8 @@ const PolicySchema = z.strictObject({
   erlaubteServer: z.array(z.string().regex(/^[a-z0-9.-]+$/)).min(1),
   schluesselEintrag: z.string().min(1).default("claude-ftp-key"),
   datenordner: z.string().min(3),     // Protokoll, lokale Kopie der erlaubten Seiten, Sicherungen
-  arbeitsordner: z.string().min(3),   // einziger Ort fuer download-file-to-path / upload-file-from-path
+  arbeitsordner: z.string().min(3),   // lokaler Bereich fuer download-file-to-path / upload-file-from-path
+  freigabefenster: z.boolean().default(false), // true = Windows-Fenster vor jeder Aenderung
   freigabeMinuten: z.number().int().min(0).max(30).default(15),
   seiten: z.record(z.string().regex(/^[a-z0-9-]+$/), SeiteRegel),
 });

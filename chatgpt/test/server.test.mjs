@@ -27,12 +27,12 @@ function daten() {
   schreib("htdocs/alt/a.txt", "A"); schreib("htdocs/alt/tief/b.txt", "B"); schreib("htdocs/index.php", "<?php // start\n"); schreib("htdocs/.htaccess", "# regeln\n");
   schreib("htdocs/dump.sql", "INSERT"); schreib(".htpasswd", "x:$apr1$abcdefgh$0123456789abcdefghijkl"); schreib("logs/access.log", "1.2.3.4 GET /"); schreib("staging_test/htdocs/x.txt", "x\n"); schreib("htdocs/schluessel.txt", "-----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY-----\n");
 }
-async function los({ betriebsart = "voll", antwort = "einmal", port = PORT.tls, host = "localhost", server = ["localhost"], pw = enc(PW), schluessel = key.toString("base64"), minuten = 15, vorAntwort } = {}) {
+async function los({ betriebsart = "voll", antwort = "einmal", port = PORT.tls, host = "localhost", server = ["localhost"], pw = enc(PW), schluessel = key.toString("base64"), minuten = 15, fenster = true, vorAntwort } = {}) {
   const d = fs.mkdtempSync(path.join(tmp, "lauf-")); const liste = path.join(d, "liste.json");
   const e = { host, port, user: "testkonto", secure: false, timeout: 8000, pw };
   fs.writeFileSync(liste, JSON.stringify({ sites: { kunde: e, sercosys: { ...e, user: "fremdkonto", pw: enc(GEHEIM.fremd) }, privat: e, gesperrt: { ...e, blocked: true } } }));
-  const policy = pruefePolicy({ version: 1, betriebsart, seitenliste: liste, erlaubteServer: server, datenordner: path.join(d, "daten"), arbeitsordner: path.join(d, "arbeit"), freigabeMinuten: minuten,
-    seiten: { kunde: { quelle: "kunde", staging: ["/staging_test"] }, unter: { quelle: "kunde", wurzel: "/htdocs" }, zu: { quelle: "gesperrt" } } });
+  const policy = pruefePolicy({ version: 1, betriebsart, seitenliste: liste, erlaubteServer: server, datenordner: path.join(d, "daten"), arbeitsordner: path.join(d, "arbeit"), freigabeMinuten: minuten, freigabefenster: fenster,
+    seiten: { kunde: { quelle: "kunde", staging: ["/staging_test"], gesperrt: ["/htdocs/intern-x"] }, unter: { quelle: "kunde", wurzel: "/htdocs" }, zu: { quelle: "gesperrt" } } });
   const fragen = [];
   const s = baueServer({ policy, schluessel: async () => schluessel, protokoll: protokoll(policy.datenordner), tls: { ca: fs.readFileSync(path.join(tmp, "ca.pem")) },
     freigabe: async (a) => { fragen.push(a); gesehen.push(JSON.stringify(a)); await vorAntwort?.(a); return typeof antwort === "function" ? antwort(a) : antwort; } });
@@ -121,6 +121,20 @@ test("Zeitfreigabe: gilt nur fuer Schreiben auf dieser Website und Umgebung, nie
   assert.ok(!(await auf("upload-file", "/htdocs/a1.txt")).fehler); assert.ok(!(await auf("upload-file", "/htdocs/a2.txt")).fehler); assert.equal(s.fragen.length, 1);
   assert.ok(!(await auf("upload-file", "/staging_test/htdocs/a3.txt")).fehler); assert.equal(s.fragen.length, 2); assert.deepEqual(s.fragen.map((f) => f.umgebung), ["LIVE", "Staging"]);
   for (const p of ["/htdocs/.htaccess", "/htdocs/index.php", "/htdocs/configuration.php"]) assert.ok((await auf("upload-file", p)).fehler, p); assert.ok((await auf("delete-file", "/htdocs/a1.txt")).fehler); assert.ok((await auf("delete-directory", "/htdocs/alt")).fehler); assert.equal(s.fragen.length, 7); assert.equal(inhalt("htdocs/.htaccess"), "# regeln\n"); await s.ende();
+});
+test("Normalbetrieb: voller Umfang ohne ein einziges Fenster, Sicherung und Schwaerzung laufen still mit", async () => {
+  daten(); const s = await los({ fenster: false, antwort: "nein" }); const k = { site: "kunde" };
+  for (const [n, a] of [["create-directory", { remotePath: "/htdocs/n1" }], ["upload-file", { remotePath: "/htdocs/n1/a.php", content: "<?php\n" }], ["upload-file", { remotePath: "/htdocs/index.php", content: "neu" }], ["edit-file", { remotePath: "/htdocs/.htaccess", oldText: "regeln", newText: "neue regeln" }], ["edit-file", { remotePath: "/htdocs/configuration.php", oldText: "Testseite", newText: "Neuer Name" }], ["download-file", { remotePath: "/logs/access.log" }], ["download-file-to-path", { remotePath: "/htdocs/dump.sql", localPath: "d.sql" }], ["delete-file", { remotePath: "/htdocs/dump.sql" }], ["delete-directory", { remotePath: "/htdocs/alt" }]]) { const r = await s.ruf(n, { ...k, ...a }); assert.ok(!r.fehler, n + ": " + r.t); if (/Sicherung: |Alte Fassung: /.test(r.t)) assert.ok(fs.existsSync(r.t.split(/Sicherung: |Alte Fassung: /)[1])); }
+  const r = await s.ruf("download-file", { ...k, remotePath: "/htdocs/configuration.php" }); assert.match(r.t, /Neuer Name/); assert.match(r.t, /GESCHWAERZT/); assert.ok(inhalt("htdocs/configuration.php").includes(GEHEIM.db)); assert.equal(s.fragen.length, 0); await s.ende();
+});
+test("Gesperrter Ordner: unsichtbar, nicht lesbar, nicht mit dem Elternordner loeschbar", async () => {
+  daten(); schreib("htdocs/intern-x/geheim.txt", "intern"); const s = await los({ fenster: false }); const k = { site: "kunde" };
+  assert.doesNotMatch((await s.ruf("list-directory", { ...k, remotePath: "/htdocs" })).t, /intern-x/);
+  for (const [n, p] of [["list-directory", "/htdocs/intern-x"], ["list-directory", "/HTDOCS/Intern-X/"], ["download-file", "/htdocs/intern-x/geheim.txt"], ["upload-file", "/htdocs/intern-x/n.txt"], ["delete-directory", "/htdocs/intern-x"], ["delete-directory", "/htdocs"]]) assert.match((await s.ruf(n, { ...k, remotePath: p, content: "x" })).t, /nicht freigegeben/, n + p); assert.ok(da("htdocs/intern-x/geheim.txt")); await s.ende();
+});
+test("Beispiel-Regeldatei ist gueltig und enthaelt nur AUTOHAUSEN-/VGRD-Zugaenge", () => {
+  process.env.LOCALAPPDATA = "/tmp/l"; process.env.USERPROFILE = "/tmp/u"; const p = pruefePolicy(JSON.parse(fs.readFileSync(path.join(hier, "..", "config", "policy.beispiel.json"), "utf8"))); assert.equal(p.betriebsart, "lesen"); assert.equal(p.freigabefenster, false);
+  assert.deepEqual([...new Set(Object.values(p.seiten).map((x) => x.quelle))].sort(), ["s00", "vgrd-gruppe", "vincard", "volkswagen-automobile-hamburg"]);
 });
 test("Zwischenzeitliche Aenderung auf dem Server wird erkannt", async () => {
   daten(); const s = await los({ vorAntwort: () => { schreib("htdocs/index.php", "von Kollege\n"); schreib("htdocs/alt/neu.txt", "N"); } });

@@ -2,11 +2,11 @@
   "version": 1,
   "betriebsart": "lesen",
   "seitenliste": "<PFAD-ZUR-VORHANDENEN-SEITENLISTE>",
-  "erlaubteServer": ["s01.autohausen.host", "s02.autohausen.host", "s03.autohausen.host", "s04.autohausen.host"],
+  "erlaubteServer": ["s00.autohausen.host", "s01.autohausen.host", "s02.autohausen.host", "s03.autohausen.host", "s04.autohausen.host"],
   "schluesselEintrag": "claude-ftp-key",
   "datenordner": "%LOCALAPPDATA%\\ah-ftp-chatgpt",
-  "arbeitsordner": "%USERPROFILE%\\Documents\\ChatGPT-FTP",
-  "freigabeMinuten": 15,
+  "arbeitsordner": "%USERPROFILE%",
+  "freigabefenster": false,
   "seiten": {
     "vgrd-gruppe": {
       "quelle": "vgrd-gruppe",
@@ -19,6 +19,11 @@
       "beschreibung": "VGRD WebWiki (live)"
     },
     "vincard": { "quelle": "vincard", "beschreibung": "vincard.de" },
-    "volkswagen-automobile-hamburg": { "quelle": "volkswagen-automobile-hamburg", "beschreibung": "Volkswagen Automobile Hamburg" }
+    "volkswagen-automobile-hamburg": { "quelle": "volkswagen-automobile-hamburg", "beschreibung": "Volkswagen Automobile Hamburg" },
+    "s00": {
+      "quelle": "s00",
+      "beschreibung": "AUTOHAUSEN-Server s00",
+      "gesperrt": ["/htdocs"]
+    }
   }
 }

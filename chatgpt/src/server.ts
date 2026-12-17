@@ -36,15 +36,18 @@ export function baueServer(u: Umgebung): McpServer {
   const kontext = async (name: string, p: string) => {
     const s = await seite(policy, name);
     const pfad = pruefePfad(p);
-    const staging = s.regel.staging.some((x) => pfad === x || pfad.startsWith(x.replace(/\/$/, "") + "/"));
-    return { name: s.name, pfad, fern: aufServer(s.regel.wurzel, pfad), umgebung: staging ? ("Staging" as const) : ("LIVE" as const) };
+    const unter = (l: string[]) => l.some((x) => { const w = x.replace(/\/$/, "").toLowerCase(); return (pfad + "/").toLowerCase().startsWith(w + "/"); });
+    if (unter(s.regel.gesperrt)) throw new Fehler("GESPERRT");
+    const staging = unter(s.regel.staging);
+    return { gesperrt: s.regel.gesperrt, name: s.name, pfad, fern: aufServer(s.regel.wurzel, pfad), umgebung: staging ? ("Staging" as const) : ("LIVE" as const) };
   };
   type K = Awaited<ReturnType<typeof kontext>>;
 
-  /** Einzige Stelle, an der Freigaben entstehen. Loeschen und Vertrauliches immer einzeln. */
+  /** Normalfall: kein Fenster, Mike gibt Aenderungen im Chat frei. Mit freigabefenster=true fragt zusaetzlich Windows. */
   const freigeben = async (k: K, art: Anfrage["art"], titel: string, details: string[], zeitMoeglich: boolean): Promise<string> => {
     if (art !== "vertraulich" && !voll) throw new Fehler("NURLESEN");
     if (art === "vertraulich" && !voll) throw new Fehler("ABGELEHNT"); // Verbindungstest: Vertrauliches bleibt ganz zu
+    if (!policy.freigabefenster) return "chat";
     const schl = `${k.name}|${k.umgebung}`;
     const erlaubtZeit = art === "schreiben" && zeitMoeglich && policy.freigabeMinuten > 0;
     if (erlaubtZeit && (bis.get(schl) ?? 0) > Date.now()) return "zeitfreigabe";
@@ -139,7 +142,7 @@ export function baueServer(u: Umgebung): McpServer {
   };
   const site = z.string().max(60).describe("Name der Website, siehe list-sites");
   const remotePath = z.string().max(1000).describe("Absoluter Pfad auf dem FTP-Konto der Website");
-  const localPath = z.string().max(400).describe("Dateiname oder Pfad im lokalen Arbeitsordner");
+  const localPath = z.string().max(400).describe("Lokaler Pfad, relativ zum Benutzerordner oder absolut");
 
   werkzeug("list-sites", "Freigegebene Websites auflisten", {}, "lesen", async () => {
     const { zugaenge, herkunft } = await ladeZugaenge(policy);
@@ -150,14 +153,15 @@ export function baueServer(u: Umgebung): McpServer {
   werkzeug("list-directory", "Ordner auf dem FTP-Server auflisten", { site, remotePath }, "lesen", async (a) => {
     const k = await kontext(a.site, a.remotePath);
     const l = await ftp(k.name, false, (c) => c.list(k.fern));
-    const z1 = l.map((i: FileInfo) => {
+    const versteckt = (n: string) => k.gesperrt.some((x) => x.replace(/\/$/, "").toLowerCase() === `${k.pfad === "/" ? "" : k.pfad}/${n}`.toLowerCase());
+    const z1 = l.filter((i) => !versteckt(i.name)).map((i: FileInfo) => {
       const kl = i.isDirectory ? "normal" : einstufen((k.pfad === "/" ? "" : k.pfad) + "/" + i.name);
       return `${i.isDirectory ? "[DIR]" : i.isSymbolicLink ? "[LINK]" : "[FILE]"} ${schwaerze(i.name).text}${i.isDirectory ? "" : ` (${groesse(i.size)})`}${i.modifiedAt ? " - " + i.modifiedAt.toISOString() : ""}${kl === "normal" ? "" : kl === "nie" ? " [gesperrt]" : " [vertraulich]"}`;
     });
-    return { text: `${k.pfad} (${k.umgebung})\n\n${z1.join("\n")}\n\n${l.length} Eintraege` };
+    return { text: `${k.pfad} (${k.umgebung})\n\n${z1.join("\n")}\n\n${z1.length} Eintraege` };
   });
 
-  werkzeug("download-file", "Textdatei anzeigen. Geheimnisse werden geschwaerzt, vertrauliche Dateien brauchen eine Freigabe am Laptop.",
+  werkzeug("download-file", "Textdatei anzeigen. Geheimnisse werden geschwaerzt, der Rest wird normal angezeigt.",
     { site, remotePath, startLine: z.number().int().min(1).optional(), maxLines: z.number().int().min(1).max(5000).optional() }, "lesen", async (a) => {
       const k = await kontext(a.site, a.remotePath);
       const klasse = einstufen(k.pfad);
@@ -179,7 +183,7 @@ export function baueServer(u: Umgebung): McpServer {
       return { text: `${kopf}\n\n${zeilen.join("\n")}`, freigabe: f, bytes: b.length };
     });
 
-  werkzeug("download-file-to-path", "Datei unveraendert in den lokalen Arbeitsordner laden (auch Binaerdateien). Inhalt geht nicht an das KI-Modell.", { site, remotePath, localPath }, "lesen", async (a) => {
+  werkzeug("download-file-to-path", "Datei unveraendert auf den Laptop laden (auch Binaerdateien). Inhalt geht nicht an das KI-Modell.", { site, remotePath, localPath }, "lesen", async (a) => {
     const k = await kontext(a.site, a.remotePath);
     const ziel = lokal(a.localPath, "ziel");
     const f = einstufen(k.pfad) === "normal" ? undefined
@@ -189,14 +193,14 @@ export function baueServer(u: Umgebung): McpServer {
     return { text: `Geladen: ${k.pfad} -> ${ziel} (${groesse(b.length)})`, freigabe: f, bytes: b.length };
   });
 
-  werkzeug("upload-file", "Textinhalt als Datei auf den Server schreiben (neu oder ersetzen). Braucht Freigabe am Laptop.", { site, remotePath, content: z.string().max(2 * MB) }, "schreiben", async (a) => {
+  werkzeug("upload-file", "Textinhalt als Datei auf den Server schreiben (neu oder ersetzen).", { site, remotePath, content: z.string().max(2 * MB) }, "schreiben", async (a) => {
     const k = await kontext(a.site, a.remotePath);
     if (a.content.includes(MARKE)) throw new Fehler("GESCHWAERZT");
     const alt = await ftp(k.name, false, (c) => vorhanden(c, k.fern));
     return schreibe(k, Buffer.from(a.content, "utf8"), alt, alt ? "Datei ersetzen" : "Datei anlegen", []);
   });
 
-  werkzeug("upload-file-from-path", "Datei aus dem lokalen Arbeits- oder Sicherungsordner hochladen (auch gross oder binaer). Braucht Freigabe am Laptop.", { site, localPath, remotePath }, "schreiben", async (a) => {
+  werkzeug("upload-file-from-path", "Datei vom Laptop hochladen (auch gross oder binaer).", { site, localPath, remotePath }, "schreiben", async (a) => {
     const k = await kontext(a.site, a.remotePath);
     const quelle = lokal(a.localPath, "quelle");
     if (fs.statSync(quelle).size > MAX_DATEI) throw new Fehler("GROSS");
@@ -206,7 +210,7 @@ export function baueServer(u: Umgebung): McpServer {
     return schreibe(k, neu, alt, alt ? "Datei ersetzen" : "Datei hochladen", [`Quelle: ${path.basename(quelle)}`]);
   });
 
-  werkzeug("edit-file", "Genau eine Textstelle in einer Datei ersetzen. Geschwaerzte Werte bleiben im Original erhalten. Braucht Freigabe am Laptop.",
+  werkzeug("edit-file", "Genau eine Textstelle in einer Datei ersetzen. Geschwaerzte Werte bleiben im Original erhalten.",
     { site, remotePath, oldText: z.string().min(1).max(200000), newText: z.string().max(200000) }, "schreiben", async (a) => {
       const k = await kontext(a.site, a.remotePath);
       if (einstufen(k.pfad) === "nie") throw new Fehler("NIE");
@@ -224,7 +228,7 @@ export function baueServer(u: Umgebung): McpServer {
       return schreibe(k, neu, alt, "Textstelle aendern", [`Ab Zeile ${zeile}:`, ...kurz(a.oldText, "-"), ...kurz(a.newText, "+")]);
     });
 
-  werkzeug("create-directory", "Ordner anlegen (auch Zwischenordner). Braucht Freigabe am Laptop.", { site, remotePath }, "schreiben", async (a) => {
+  werkzeug("create-directory", "Ordner anlegen (auch Zwischenordner).", { site, remotePath }, "schreiben", async (a) => {
     const k = await kontext(a.site, a.remotePath);
     if (k.pfad === "/") throw new Fehler("WURZEL");
     const f = await freigeben(k, "schreiben", "Ordner anlegen", [], true);
@@ -232,7 +236,7 @@ export function baueServer(u: Umgebung): McpServer {
     return { text: `Ordner vorhanden: ${k.pfad}`, freigabe: f };
   });
 
-  werkzeug("delete-file", "Datei loeschen. Wird vorher lokal gesichert, jede Loeschung braucht eine eigene Freigabe.", { site, remotePath }, "loeschen", async (a) => {
+  werkzeug("delete-file", "Datei loeschen. Wird vorher automatisch lokal gesichert.", { site, remotePath }, "loeschen", async (a) => {
     const k = await kontext(a.site, a.remotePath);
     if (k.pfad === "/") throw new Fehler("WURZEL");
     const alt = await ftp(k.name, false, (c) => lade(c, k.fern, MAX_DATEI));
@@ -254,9 +258,10 @@ export function baueServer(u: Umgebung): McpServer {
     }
     return aus;
   };
-  werkzeug("delete-directory", "Ordner samt Inhalt loeschen. Wird vorher lokal gesichert, jede Loeschung braucht eine eigene Freigabe.", { site, remotePath }, "loeschen", async (a) => {
+  werkzeug("delete-directory", "Ordner samt Inhalt loeschen. Wird vorher automatisch lokal gesichert.", { site, remotePath }, "loeschen", async (a) => {
     const k = await kontext(a.site, a.remotePath);
     if (k.pfad === "/") throw new Fehler("WURZEL");
+    if (k.gesperrt.some((x) => x.toLowerCase().startsWith(k.pfad.toLowerCase() + "/"))) throw new Fehler("GESPERRT");
     const l = await ftp(k.name, false, async (c) => { await c.cd(k.fern); return baum(c, k.fern); });
     const summe = l.reduce((s, d) => s + Math.max(0, d.groesse), 0);
     const zuGross = l.length > MAX_BAUM_DATEIEN || summe > MAX_BAUM || l.some((d) => d.groesse < 0);

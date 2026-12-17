@@ -2,6 +2,7 @@
 export const TEXTE = {
   POLICY: "Regeldatei fehlt oder ist ungueltig. Der Server bleibt gesperrt.",
   SEITE: "Diese Website ist fuer ChatGPT nicht freigegeben. Erlaubte Namen: list-sites.",
+  GESPERRT: "Dieser Ordner ist fuer ChatGPT nicht freigegeben.",
   PFAD: "Pfad nicht erlaubt. Bitte absoluten Pfad mit / angeben, ohne .., \\ und Steuerzeichen.",
   WURZEL: "Das Hauptverzeichnis der Website kann nicht geloescht oder ueberschrieben werden.",
   LISTE: "Seitenliste nicht erreichbar und keine lokale Kopie vorhanden.",
@@ -18,7 +19,7 @@ export const TEXTE = {
   BINAER: "Keine Textdatei. Bitte download-file-to-path verwenden.",
   GROSS: "Datei zu gross fuer die Anzeige. Bitte download-file-to-path verwenden.",
   GESCHWAERZT: "Der Text enthaelt geschwaerzte Stellen und wuerde echte Werte zerstoeren. Bitte edit-file verwenden.",
-  LOKAL: "Lokaler Pfad nicht erlaubt. Nur der Arbeitsordner (und der Sicherungsordner als Quelle) ist freigegeben.",
+  LOKAL: "Lokaler Pfad nicht erlaubt. Erlaubt sind der eingestellte lokale Bereich und der Sicherungsordner als Quelle.",
   LOKALFEHLT: "Lokale Datei nicht gefunden.",
   LOKALDA: "Lokale Datei existiert schon. Bitte anderen Namen waehlen.",
   TREFFER: "Der zu ersetzende Text muss genau einmal in der Datei vorkommen.",
