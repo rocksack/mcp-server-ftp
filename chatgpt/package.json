@@ -1,0 +1,26 @@
+{
+  "name": "ah-ftp-chatgpt",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FTP-Server (MCP) fuer ChatGPT mit Kundengrenze, Freigabe und Geheimnisschutz. Getrennt vom Claude-Server.",
+  "type": "module",
+  "main": "build/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test --test-concurrency=1 test/*.test.mjs",
+    "pruefen": "node build/selfcheck.js"
+  },
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "basic-ftp": "6.2.6",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3"
+  }
+}

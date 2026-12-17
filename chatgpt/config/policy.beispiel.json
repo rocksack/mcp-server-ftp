@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "betriebsart": "lesen",
+  "seitenliste": "<PFAD-ZUR-VORHANDENEN-SEITENLISTE>",
+  "erlaubteServer": ["s01.autohausen.host", "s02.autohausen.host", "s03.autohausen.host", "s04.autohausen.host"],
+  "schluesselEintrag": "claude-ftp-key",
+  "datenordner": "%LOCALAPPDATA%\\ah-ftp-chatgpt",
+  "arbeitsordner": "%USERPROFILE%\\Documents\\ChatGPT-FTP",
+  "freigabeMinuten": 15,
+  "seiten": {
+    "vgrd-gruppe": {
+      "quelle": "vgrd-gruppe",
+      "beschreibung": "vgrd-gruppe.de samt Audi-Vorlage und MMS-Musterseiten",
+      "staging": ["/audi2026_vgrd-gruppe_de", "/mms2026_vgrd-gruppe_de", "/mms2025_vgrd-gruppe_de"]
+    },
+    "webwiki": {
+      "quelle": "vgrd-gruppe",
+      "wurzel": "/webwiki2026_vgrd-gruppe_de/htdocs",
+      "beschreibung": "VGRD WebWiki (live)"
+    },
+    "vincard": { "quelle": "vincard", "beschreibung": "vincard.de" },
+    "volkswagen-automobile-hamburg": { "quelle": "volkswagen-automobile-hamburg", "beschreibung": "Volkswagen Automobile Hamburg" }
+  }
+}
